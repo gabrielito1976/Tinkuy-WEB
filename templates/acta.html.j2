@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ m.titulo }}{% if adq.expediente %} - {{ adq.expediente }}{% endif %}</title>
+<style>
+/* Estilos libres: edite a gusto. Colores y fuente provienen de config.json. */
+:root{--primario:{{ colores.primario }};--secundario:{{ colores.secundario }};--fondo:{{ colores.fondo }};--texto:{{ colores.texto }};--acento:{{ colores.acento }}}
+*{box-sizing:border-box}
+body{font-family:{{ fuente }};color:var(--texto);background:var(--fondo);margin:0;padding:{% if es_pdf %}0{% else %}24px{% endif %};font-size:11pt;line-height:1.45}
+.pagina{max-width:860px;margin:0 auto}
+header.enc{display:flex;align-items:center;gap:16px;border-bottom:3px solid var(--primario);padding-bottom:10px;margin-bottom:16px}
+header.enc img.logo{max-height:70px;max-width:160px}
+.org{font-size:14pt;font-weight:700;color:var(--primario)}.dep{font-size:11pt;color:var(--secundario)}
+h1{font-size:18pt;text-align:center;color:var(--primario);margin:8px 0 14px;text-transform:uppercase;letter-spacing:.5px}
+h2{font-size:12.5pt;color:var(--primario);margin:16px 0 6px}
+table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:10pt}
+th,td{border:1px solid #c9ced6;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#eef1f5;width:28%}
+.hash{font-family:Consolas,"Courier New",monospace;font-size:9pt;word-break:break-all}
+.url{word-break:break-all}
+.destacado{border:2px solid var(--primario);padding:8px 10px;margin:10px 0;background:#f6f8fb}
+.firmas{display:flex;gap:40px;margin-top:60px;break-inside:avoid}
+.firma{flex:1;text-align:center;border-top:1px solid #333;padding-top:4px;font-size:10pt}
+ol li,ul li{margin-bottom:4px}
+footer.pie-html{margin-top:30px;padding-top:8px;border-top:1px solid #aab;text-align:center;font-size:9pt;color:#555}
+{% if es_pdf %}footer.pie-html{display:none}{% endif %}
+</style>
+</head>
+<body><div class="pagina">
+{% if encabezado %}<header class="enc">{% if logo %}<img class="logo" src="{{ logo }}" alt="">{% endif %}<div>{% if organismo %}<div class="org">{{ organismo }}</div>{% endif %}{% if dependencia %}<div class="dep">{{ dependencia }}</div>{% endif %}</div></header>{% endif %}
+<h1>{{ m.titulo }}</h1>
+
+{% if m.apertura %}<p>{{ m.apertura }}</p>{% else %}<p>En {% if adq.lugar %}<b>{{ adq.lugar }}</b>, {% endif %}el dia y hora que se consignan a continuacion{% if adq.operador %}, el operador <b>{{ adq.operador }}</b>{% if adq.cargo %} ({{ adq.cargo }}){% endif %}{% endif %}{% if adq.expediente or adq.descripcion %}, {{ m.marco }}{% if adq.expediente %} <b>{{ adq.expediente }}</b>{% if adq.descripcion %} ({{ adq.descripcion }}){% endif %}{% else %} <b>{{ adq.descripcion }}</b>{% endif %}{% endif %}{% if adq.solicitante %}, a solicitud de <b>{{ adq.solicitante }}</b>{% endif %}, realiza la adquisicion de contenido web que se describe, mediante la herramienta <b>{{ herramienta }}</b>.</p>{% endif %}
+
+<h2>1. Fecha y hora de adquisicion</h2>
+<table>
+<tr><th>Inicio (UTC)</th><td>{{ adq.inicio_utc }}</td></tr>
+<tr><th>Inicio (hora local del equipo)</th><td>{{ adq.inicio_local }}</td></tr>
+<tr><th>Fin (UTC)</th><td>{{ adq.fin_utc }}</td></tr>
+<tr><th>Control de reloj</th><td>{{ reloj.interpretacion }}
+{% if reloj.metodo == 'NTP' %}<br>Metodo: NTP con {{ reloj.servidor }}. Precision: {{ reloj.precision }}.
+{% elif reloj.metodo == 'HTTP_DATE' %}<br>Metodo: cabecera HTTP "Date" de {{ reloj.servidor }} (NTP no disponible). Precision: {{ reloj.precision }}.{% endif %}</td></tr>
+</table>
+
+<h2>2. Modo de adquisicion y sesion</h2>
+<table>
+<tr><th>Modo</th><td>{{ adq.modo_texto }}</td></tr>
+<tr><th>Sesion iniciada</th><td>{% if adq.sesion_iniciada %}<b>SI.</b> Se utilizo una sesion iniciada manualmente por el operador en un perfil dedicado de Chromium. La herramienta nunca maneja ni almacena credenciales; el inicio de sesion se realizo fuera de la grabacion de red y de pantalla.{% else %}<b>NO.</b> La adquisicion se realizo sin sesion iniciada.{% endif %}</td></tr>
+{% if adq.limpieza_perfil or adq.sesion_iniciada %}<tr><th>Datos de sesion del navegador</th><td>{% if adq.limpieza_perfil %}Al finalizar la adquisicion se eliminaron los datos guardados en el perfil dedicado de Chromium ({{ adq.limpieza_perfil.archivos }} archivos, {{ adq.limpieza_perfil.bytes|bytes }}; estado: {{ adq.limpieza_perfil.estado }}; {{ adq.limpieza_perfil.hora_utc }} UTC). El borrado es de mejor esfuerzo.{% else %}No se eliminaron al finalizar; el perfil dedicado conserva los datos de sesion que Chromium haya guardado.{% endif %}</td></tr>{% endif %}
+</table>
+
+<h2>3. Contenido adquirido</h2>
+<table>
+<tr><th>#</th><th>URL solicitada / final</th><th>Estado</th></tr>
+{% for u in urls %}<tr><td>{{ u.indice }}</td><td class="url">{{ u.url_solicitada }}{% if u.url_final and u.url_final != u.url_solicitada %}<br>Final: {{ u.url_final }}{% endif %}{% if u.carpeta_rel %}<br>Carpeta: {{ u.carpeta_rel }}/{% endif %}</td><td>{{ u.estado }}{% if u.http_status %} (HTTP {{ u.http_status }}){% endif %}</td></tr>{% endfor %}
+</table>
+
+<h2>4. Entorno de adquisicion</h2>
+<table>
+<tr><th>Herramienta</th><td>{{ entorno.herramienta }}</td></tr>
+<tr><th>Playwright</th><td>{{ entorno.playwright }}</td></tr>
+<tr><th>Navegador</th><td>{{ entorno.chromium }}</td></tr>
+<tr><th>Python</th><td>{{ entorno.python }}</td></tr>
+<tr><th>Sistema operativo</th><td>{{ entorno.sistema_operativo }}</td></tr>
+<tr><th>Nombre del equipo</th><td>{{ entorno.equipo }}</td></tr>
+<tr><th>User-Agent</th><td class="url">{{ entorno.user_agent }}</td></tr>
+<tr><th>IP publica</th><td>{{ entorno.ip_publica }}</td></tr>
+</table>
+
+<h2>5. Integridad</h2>
+<div class="destacado">
+<b>Hash SHA-256 del manifiesto (manifest.json):</b><br><span class="hash">{{ manifest_hash }}</span><br>
+<span style="font-size:9.5pt">El manifiesto detalla el SHA-256 de {{ manifest_n }} archivos. El archivo SHA256SUMS.txt, generado al final, cubre el paquete completo (incluidos este acta y el manifiesto).</span>
+</div>
+<p>El HAR completo de cada URL es de caracter <b>RESERVADO</b> y no debe exhibirse; se provee una version sanitizada (cookies, tokens y datos de formularios redactados).</p>
+
+<h2>6. Aclaraciones</h2>
+<ol>
+<li>La captura refleja el contenido visible en ese momento. El contenido web es dinamico: puede variar segun el momento, el dispositivo, la ubicacion, la sesion y otros factores, y puede modificarse o dejar de estar disponible con posterioridad.</li>
+<li>La herramienta no elude controles de acceso, captchas ni restricciones tecnicas, y no accede a contenido privado sin autorizacion. Lo adquirido es lo que el sitio devolvio al operador.</li>
+<li>La herramienta no maneja ni almacena credenciales.</li>
+<li>El visor (visor_publicacion.html) es una presentacion derivada; la evidencia original esta en los archivos de la carpeta, identificados por su hash.</li>
+{% for a in aclaraciones %}<li>{{ a }}</li>{% endfor %}
+</ol>
+
+<p>{{ m.cierre }}</p>
+<div class="firmas">
+<div class="firma">{{ adq.operador or '&nbsp;' }}{% if adq.cargo %}<br>{{ adq.cargo }}{% endif %}</div>
+{% for f in m.firmantes %}<div class="firma">{{ f }}</div>{% endfor %}
+</div>
+<footer class="pie-html">{{ pie }}</footer>
+</div></body></html>
