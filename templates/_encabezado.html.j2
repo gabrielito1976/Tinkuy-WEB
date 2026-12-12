@@ -1,0 +1,2 @@
+{# Encabezado comun a informe, acta y visor. Si organismo, dependencia y logo estan vacios, no se escribe nada. #}
+{% if encabezado %}<header class="enc">{% if logo %}<img class="logo" src="{{ logo }}" alt="">{% endif %}<div>{% if organismo %}<div class="org">{{ organismo }}</div>{% endif %}{% if dependencia %}<div class="dep">{{ dependencia }}</div>{% endif %}</div></header>{% endif %}
